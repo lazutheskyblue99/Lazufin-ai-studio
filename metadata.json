@@ -1,0 +1,6 @@
+{
+  "name": "KasKeluarga",
+  "description": "Dashboard keuangan keluarga bergaya spreadsheet untuk mencatat pengeluaran harian, tagihan rutin bulanan, anggaran kategori, dan link input cepat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

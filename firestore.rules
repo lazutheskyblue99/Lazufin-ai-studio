@@ -1,0 +1,338 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidDateString(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserPreference(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'activeFamilyId', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'activeFamilyId', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.activeFamilyId is string && isValidId(data.activeFamilyId)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFamily(data) {
+      return data.keys().hasAll([
+          'name', 'ownerId', 'memberUids', 'invitedEmails',
+          'monthlyBudget', 'wallets', 'categories', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'ownerId', 'memberUids', 'invitedEmails',
+          'monthlyBudget', 'wallets', 'categories', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 10
+        && data.memberUids[0] is string && isValidId(data.memberUids[0])
+        && data.invitedEmails is list && data.invitedEmails.size() <= 10
+        && (data.invitedEmails.size() == 0 || (data.invitedEmails[0] is string && data.invitedEmails[0].size() >= 3 && data.invitedEmails[0].size() <= 120))
+        && (data.monthlyBudget is int || data.monthlyBudget is float)
+        && data.monthlyBudget >= 0 && data.monthlyBudget <= 1000000000000
+        && data.wallets is list && data.wallets.size() >= 1 && data.wallets.size() <= 12
+        && data.wallets[0] is string && data.wallets[0].size() >= 1 && data.wallets[0].size() <= 40
+        && data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 20
+        && data.categories[0] is string && data.categories[0].size() >= 1 && data.categories[0].size() <= 50
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, familyId) {
+      return data.keys().hasAll([
+          'familyId', 'date', 'type', 'kind', 'category', 'description',
+          'amount', 'wallet', 'memberName', 'routineId', 'source', 'notes',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'familyId', 'date', 'type', 'kind', 'category', 'description',
+          'amount', 'wallet', 'memberName', 'routineId', 'source', 'notes',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.familyId is string && data.familyId == familyId && isValidId(data.familyId)
+        && isValidDateString(data.date)
+        && data.type in ['expense', 'income']
+        && data.kind in ['daily', 'routine', 'income']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 50
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 160
+        && (data.amount is int || data.amount is float)
+        && data.amount > 0 && data.amount <= 1000000000000
+        && data.wallet is string && data.wallet.size() >= 1 && data.wallet.size() <= 40
+        && data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 60
+        && data.routineId is string && data.routineId.size() <= 128
+        && data.source in ['web', 'quick_link', 'import', 'routine_auto']
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdBy is string && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoutineBill(data, familyId) {
+      return data.keys().hasAll([
+          'familyId', 'title', 'category', 'estimatedAmount', 'dueDay',
+          'wallet', 'isActive', 'lastPaidMonth', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'familyId', 'title', 'category', 'estimatedAmount', 'dueDay',
+          'wallet', 'isActive', 'lastPaidMonth', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.familyId is string && data.familyId == familyId && isValidId(data.familyId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 50
+        && (data.estimatedAmount is int || data.estimatedAmount is float)
+        && data.estimatedAmount >= 0 && data.estimatedAmount <= 1000000000000
+        && data.dueDay is int && data.dueDay >= 1 && data.dueDay <= 31
+        && data.wallet is string && data.wallet.size() >= 1 && data.wallet.size() <= 40
+        && data.isActive is bool
+        && data.lastPaidMonth is string && data.lastPaidMonth.size() <= 7
+        && data.createdBy is string && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategoryBudget(data, familyId) {
+      return data.keys().hasAll([
+          'familyId', 'category', 'monthlyLimit', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'familyId', 'category', 'monthlyLimit', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.familyId is string && data.familyId == familyId && isValidId(data.familyId)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 50
+        && (data.monthlyLimit is int || data.monthlyLimit is float)
+        && data.monthlyLimit >= 0 && data.monthlyLimit <= 1000000000000
+        && data.createdBy is string && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHistoryEntry(data, familyId) {
+      return data.keys().hasAll([
+          'familyId', 'action', 'entityType', 'targetId', 'txDate',
+          'category', 'description', 'amount', 'wallet', 'source',
+          'actorName', 'detail', 'createdBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'familyId', 'action', 'entityType', 'targetId', 'txDate',
+          'category', 'description', 'amount', 'wallet', 'source',
+          'actorName', 'detail', 'createdBy', 'createdAt'
+        ])
+        && data.familyId is string && data.familyId == familyId && isValidId(data.familyId)
+        && data.action in ['create', 'update', 'delete', 'import', 'routine_pay']
+        && data.entityType in ['transaction', 'routine']
+        && data.targetId is string && data.targetId.size() <= 128
+        && data.txDate is string && data.txDate.size() <= 10
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 50
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 200
+        && (data.amount is int || data.amount is float)
+        && data.amount >= 0 && data.amount <= 1000000000000
+        && data.wallet is string && data.wallet.size() <= 40
+        && data.source in ['web', 'quick_link', 'import', 'routine_auto']
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 60
+        && data.detail is string && data.detail.size() <= 300
+        && data.createdBy is string && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    // --- Family Access Helpers (Master Gate) ---
+    function canReadFamilyData(famData) {
+      return famData.ownerId == request.auth.uid
+        || request.auth.uid in famData.memberUids
+        || (request.auth.token.email != null && request.auth.token.email in famData.invitedEmails);
+    }
+
+    function isFamilyMember(familyId) {
+      return exists(/databases/$(database)/documents/families/$(familyId))
+        && canReadFamilyData(get(/databases/$(database)/documents/families/$(familyId)).data);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Preferences (Owner-only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPreference(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPreference(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeFamilyId', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // 2. Family Workspaces
+    match /families/{familyId} {
+      allow get: if isValidId(familyId) && isVerified() && canReadFamilyData(existing());
+      allow list: if isVerified() && canReadFamilyData(existing());
+      allow create: if isValidId(familyId)
+        && isVerified()
+        && isValidFamily(incoming())
+        && incoming().ownerId == request.auth.uid
+        && request.auth.uid in incoming().memberUids
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(familyId)
+        && isVerified()
+        && isValidFamily(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'monthlyBudget', 'wallets', 'categories', 'invitedEmails', 'memberUids', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(familyId)
+        && isVerified()
+        && existing().ownerId == request.auth.uid;
+
+      // 2a. Transactions Subcollection (Spreadsheet Ledger)
+      match /transactions/{txId} {
+        allow get: if isValidId(familyId) && isValidId(txId) && isVerified() && isFamilyMember(familyId);
+        allow list: if isValidId(familyId) && isVerified() && isFamilyMember(familyId);
+        allow create: if isValidId(familyId)
+          && isValidId(txId)
+          && isVerified()
+          && isValidTransaction(incoming(), familyId)
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isFamilyMember(familyId);
+        allow update: if isValidId(familyId)
+          && isValidId(txId)
+          && isVerified()
+          && isValidTransaction(incoming(), familyId)
+          && incoming().familyId == existing().familyId
+          && incoming().createdBy == existing().createdBy
+          && incoming().source == existing().source
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'date', 'type', 'kind', 'category', 'description',
+            'amount', 'wallet', 'memberName', 'routineId', 'notes', 'updatedAt'
+          ])
+          && isFamilyMember(familyId);
+        allow delete: if isValidId(familyId)
+          && isValidId(txId)
+          && isVerified()
+          && isFamilyMember(familyId);
+      }
+
+      // 2b. Routine Monthly Bills Subcollection
+      match /routines/{routineId} {
+        allow get: if isValidId(familyId) && isValidId(routineId) && isVerified() && isFamilyMember(familyId);
+        allow list: if isValidId(familyId) && isVerified() && isFamilyMember(familyId);
+        allow create: if isValidId(familyId)
+          && isValidId(routineId)
+          && isVerified()
+          && isValidRoutineBill(incoming(), familyId)
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isFamilyMember(familyId);
+        allow update: if isValidId(familyId)
+          && isValidId(routineId)
+          && isVerified()
+          && isValidRoutineBill(incoming(), familyId)
+          && incoming().familyId == existing().familyId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'category', 'estimatedAmount', 'dueDay', 'wallet', 'isActive', 'lastPaidMonth', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastPaidMonth', 'updatedAt'])
+          )
+          && isFamilyMember(familyId);
+        allow delete: if isValidId(familyId)
+          && isValidId(routineId)
+          && isVerified()
+          && isFamilyMember(familyId);
+      }
+
+      // 2c. Category Budgets Subcollection
+      match /budgets/{budgetId} {
+        allow get: if isValidId(familyId) && isValidId(budgetId) && isVerified() && isFamilyMember(familyId);
+        allow list: if isValidId(familyId) && isVerified() && isFamilyMember(familyId);
+        allow create: if isValidId(familyId)
+          && isValidId(budgetId)
+          && isVerified()
+          && isValidCategoryBudget(incoming(), familyId)
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isFamilyMember(familyId);
+        allow update: if isValidId(familyId)
+          && isValidId(budgetId)
+          && isVerified()
+          && isValidCategoryBudget(incoming(), familyId)
+          && incoming().familyId == existing().familyId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'monthlyLimit', 'updatedAt'
+          ])
+          && isFamilyMember(familyId);
+        allow delete: if isValidId(familyId)
+          && isValidId(budgetId)
+          && isVerified()
+          && isFamilyMember(familyId);
+      }
+
+      // 2d. Immutable Audit History Subcollection
+      match /history/{historyId} {
+        allow get: if isValidId(familyId) && isValidId(historyId) && isVerified() && isFamilyMember(familyId);
+        allow list: if isValidId(familyId) && isVerified() && isFamilyMember(familyId);
+        allow create: if isValidId(familyId)
+          && isValidId(historyId)
+          && isVerified()
+          && isValidHistoryEntry(incoming(), familyId)
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && isFamilyMember(familyId);
+        allow update, delete: if false;
+      }
+    }
+  }
+}

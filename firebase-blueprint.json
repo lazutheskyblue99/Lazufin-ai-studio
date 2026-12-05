@@ -1,0 +1,406 @@
+{
+  "entities": {
+    "UserPreference": {
+      "title": "UserPreference",
+      "description": "Stores user display preferences and active family workspace ID without storing PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "activeFamilyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "activeFamilyId", "updatedAt"]
+    },
+    "Family": {
+      "title": "Family",
+      "description": "Family finance workspace containing budget settings, wallets, categories, and authorized members.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (1 to 10) of authorized member UIDs."
+        },
+        "invitedEmails": {
+          "type": "array",
+          "description": "Bounded list (0 to 10) of verified family emails allowed to join."
+        },
+        "monthlyBudget": {
+          "type": "number"
+        },
+        "wallets": {
+          "type": "array",
+          "description": "Bounded list (1 to 12) of family wallet names."
+        },
+        "categories": {
+          "type": "array",
+          "description": "Bounded list (1 to 20) of expense/income category names."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "ownerId",
+        "memberUids",
+        "invitedEmails",
+        "monthlyBudget",
+        "wallets",
+        "categories",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Individual daily expense, routine bill payment, or income row in the family spreadsheet.",
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["expense", "income"]
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["daily", "routine", "income"]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "amount": {
+          "type": "number"
+        },
+        "wallet": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "memberName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "routineId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "source": {
+          "type": "string",
+          "enum": ["web", "quick_link", "import", "routine_auto"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "familyId",
+        "date",
+        "type",
+        "kind",
+        "category",
+        "description",
+        "amount",
+        "wallet",
+        "memberName",
+        "routineId",
+        "source",
+        "notes",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoutineBill": {
+      "title": "RoutineBill",
+      "description": "Recurring monthly expense/bill template for routine tracking and one-click logging.",
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "estimatedAmount": {
+          "type": "number"
+        },
+        "dueDay": {
+          "type": "number"
+        },
+        "wallet": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "lastPaidMonth": {
+          "type": "string",
+          "maxLength": 7
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "familyId",
+        "title",
+        "category",
+        "estimatedAmount",
+        "dueDay",
+        "wallet",
+        "isActive",
+        "lastPaidMonth",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CategoryBudget": {
+      "title": "CategoryBudget",
+      "description": "Monthly spending cap per expense category.",
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "monthlyLimit": {
+          "type": "number"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "familyId",
+        "category",
+        "monthlyLimit",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HistoryEntry": {
+      "title": "HistoryEntry",
+      "description": "Immutable audit log entry tracking creation, updates, deletions, imports, and routine payments.",
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "enum": ["create", "update", "delete", "import", "routine_pay"]
+        },
+        "entityType": {
+          "type": "string",
+          "enum": ["transaction", "routine"]
+        },
+        "targetId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "txDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "amount": {
+          "type": "number"
+        },
+        "wallet": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "source": {
+          "type": "string",
+          "enum": ["web", "quick_link", "import", "routine_auto"]
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "familyId",
+        "action",
+        "entityType",
+        "targetId",
+        "txDate",
+        "category",
+        "description",
+        "amount",
+        "wallet",
+        "source",
+        "actorName",
+        "detail",
+        "createdBy",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserPreference"
+      },
+      "description": "Private per-user preferences and active family selection."
+    },
+    "/families/{familyId}": {
+      "schema": {
+        "$ref": "#/entities/Family"
+      },
+      "description": "Family workspace root document with bounded members, wallets, and categories."
+    },
+    "/families/{familyId}/transactions/{txId}": {
+      "schema": {
+        "$ref": "#/entities/Transaction"
+      },
+      "description": "Ledger rows for daily expenses, routine bill payments, and income."
+    },
+    "/families/{familyId}/routines/{routineId}": {
+      "schema": {
+        "$ref": "#/entities/RoutineBill"
+      },
+      "description": "Monthly routine bills and recurring expense schedules."
+    },
+    "/families/{familyId}/budgets/{budgetId}": {
+      "schema": {
+        "$ref": "#/entities/CategoryBudget"
+      },
+      "description": "Monthly category budget limits for the family."
+    },
+    "/families/{familyId}/history/{historyId}": {
+      "schema": {
+        "$ref": "#/entities/HistoryEntry"
+      },
+      "description": "Immutable append-only audit log of data recording, edits, imports, and deletions."
+    }
+  }
+}
