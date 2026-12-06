@@ -3,6 +3,8 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  ExternalLink,
+  FileSpreadsheet,
   GripVertical,
   Plus,
   RotateCcw,
@@ -15,16 +17,22 @@ import {
   DEFAULT_CATEGORIES,
   FamilyWorkspace,
   formatIDR,
+  getCurrentMonthKey,
   INCOME_CATEGORIES,
   SAVINGS_CATEGORIES,
   splitFamilyCategories,
+  TransactionRecord,
 } from '../types/finance';
 import { updateFamilySettings, upsertCategoryBudget } from '../lib/financeService';
+import { getLinkedSheetConfig } from '../lib/googleSheetsService';
+import { GoogleSheetsSyncModal } from './GoogleSheetsSyncModal';
 
 interface FamilySettingsViewProps {
   family: FamilyWorkspace;
   budgets: CategoryBudget[];
   currentUserUid: string;
+  transactions?: TransactionRecord[];
+  selectedMonth?: string;
 }
 
 type CategoryGroupKey = 'expense' | 'savings' | 'income';
@@ -53,8 +61,11 @@ export const FamilySettingsView: React.FC<FamilySettingsViewProps> = ({
   family,
   budgets,
   currentUserUid,
+  transactions = [],
+  selectedMonth = getCurrentMonthKey(),
 }) => {
   const isOwner = family.ownerId === currentUserUid;
+  const linkedSheet = getLinkedSheetConfig(family);
 
   const [familyName, setFamilyName] = useState(family.name);
   const [monthlyBudget, setMonthlyBudget] = useState(String(family.monthlyBudget));
@@ -63,6 +74,7 @@ export const FamilySettingsView: React.FC<FamilySettingsViewProps> = ({
   const [newInviteEmail, setNewInviteEmail] = useState('');
   const [savingGeneral, setSavingGeneral] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [showSheetsModal, setShowSheetsModal] = useState(false);
 
   // Draft display orders for categories and wallets
   const [draftCategories, setDraftCategories] = useState<string[]>(family.categories);
@@ -819,6 +831,62 @@ export const FamilySettingsView: React.FC<FamilySettingsViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Google Sheets Sync Settings */}
+      <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+            <h3 className="text-sm font-semibold text-slate-900">
+              Integrasi Google Sheets
+            </h3>
+          </div>
+          {linkedSheet.googleSheetId ? (
+            <div className="text-xs text-slate-600 space-y-1">
+              <p>
+                Terhubung ke{' '}
+                <strong className="text-slate-900">
+                  {linkedSheet.googleSheetName || 'Google Spreadsheet'}
+                </strong>{' '}
+                (Tab: <span className="font-mono">{linkedSheet.googleSheetTab || '-'}</span>)
+              </p>
+              <a
+                href={`https://docs.google.com/spreadsheets/d/${linkedSheet.googleSheetId}/edit`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-emerald-700 hover:underline"
+              >
+                Buka Spreadsheet di Google Sheets
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">
+              Belum ada Google Sheets yang ditautkan. Hubungkan file spreadsheet Anda agar data yang
+              diinput di LAZUFin dapat langsung diperbarui ke Google Sheets.
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowSheetsModal(true)}
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <FileSpreadsheet className="w-3.5 h-3.5" />
+          {linkedSheet.googleSheetId ? 'Kelola & Update Google Sheets' : 'Hubungkan Google Sheets'}
+        </button>
+      </div>
+
+      <GoogleSheetsSyncModal
+        isOpen={showSheetsModal}
+        onClose={() => setShowSheetsModal(false)}
+        family={family}
+        isOwner={isOwner}
+        transactions={transactions}
+        selectedMonth={selectedMonth}
+        defaultScope="all"
+        onSynced={(msg) => showNotice(msg)}
+      />
     </div>
   );
 };

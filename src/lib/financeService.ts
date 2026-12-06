@@ -291,6 +291,9 @@ export async function updateFamilySettings(
     wallets?: string[];
     categories?: string[];
     invitedEmails?: string[];
+    googleSheetId?: string;
+    googleSheetName?: string;
+    googleSheetTab?: string;
   }
 ): Promise<void> {
   const path = `families/${familyId}`;
@@ -326,6 +329,15 @@ export async function updateFamilySettings(
           .filter((e) => e.length >= 3 && e.length <= 120 && e.includes('@'))
       )
     ).slice(0, 10);
+  }
+  if (updates.googleSheetId !== undefined) {
+    payload.googleSheetId = clampOptionalStr(updates.googleSheetId, 128);
+  }
+  if (updates.googleSheetName !== undefined) {
+    payload.googleSheetName = clampOptionalStr(updates.googleSheetName, 120);
+  }
+  if (updates.googleSheetTab !== undefined) {
+    payload.googleSheetTab = clampOptionalStr(updates.googleSheetTab, 80);
   }
 
   try {

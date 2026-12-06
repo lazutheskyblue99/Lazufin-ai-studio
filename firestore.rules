@@ -53,7 +53,9 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'name', 'ownerId', 'memberUids', 'invitedEmails',
-          'monthlyBudget', 'wallets', 'categories', 'createdAt', 'updatedAt'
+          'monthlyBudget', 'wallets', 'categories',
+          'googleSheetId', 'googleSheetName', 'googleSheetTab',
+          'createdAt', 'updatedAt'
         ])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
         && data.ownerId is string && isValidId(data.ownerId)
@@ -67,6 +69,9 @@ service cloud.firestore {
         && data.wallets[0] is string && data.wallets[0].size() >= 1 && data.wallets[0].size() <= 40
         && data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 20
         && data.categories[0] is string && data.categories[0].size() >= 1 && data.categories[0].size() <= 50
+        && (!('googleSheetId' in data) || (data.googleSheetId is string && data.googleSheetId.size() <= 128))
+        && (!('googleSheetName' in data) || (data.googleSheetName is string && data.googleSheetName.size() <= 120))
+        && (!('googleSheetTab' in data) || (data.googleSheetTab is string && data.googleSheetTab.size() <= 80))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -218,7 +223,8 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'monthlyBudget', 'wallets', 'categories', 'invitedEmails', 'memberUids', 'updatedAt'
+            'name', 'monthlyBudget', 'wallets', 'categories', 'invitedEmails', 'memberUids',
+            'googleSheetId', 'googleSheetName', 'googleSheetTab', 'updatedAt'
           ])
         );
       allow delete: if isValidId(familyId)

@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { collection, doc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  auth,
+  clearCachedAccessToken,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  OperationType,
+  setCachedAccessToken,
+} from '../lib/firebase';
 import {
   ensureDefaultFamilyForUser,
   listAccessibleFamilies,
@@ -36,6 +44,7 @@ export function useFamilyFinance(requestedFamilyId: string | null) {
       setUser(currentUser);
       setAuthReady(true);
       if (!currentUser) {
+        clearCachedAccessToken();
         setFamily(null);
         setAccessibleFamilies([]);
         setTransactions([]);
@@ -209,7 +218,11 @@ export function useFamilyFinance(requestedFamilyId: string | null) {
     setAuthError(null);
     setIsSigningIn(true);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const result = await signInWithPopup(auth, googleProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      if (credential?.accessToken) {
+        setCachedAccessToken(credential.accessToken);
+      }
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Gagal masuk dengan Google.';
       if (!msg.includes('popup-closed-by-user')) {
@@ -221,6 +234,7 @@ export function useFamilyFinance(requestedFamilyId: string | null) {
   };
 
   const handleSignOut = async () => {
+    clearCachedAccessToken();
     await signOut(auth);
   };
 

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Check,
   Download,
+  FileSpreadsheet,
   Pencil,
   Plus,
   Search,
@@ -9,6 +10,8 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { GoogleSheetsSyncModal } from './GoogleSheetsSyncModal';
+import { getLinkedSheetConfig } from '../lib/googleSheetsService';
 import {
   FamilyWorkspace,
   formatDateShort,
@@ -31,6 +34,7 @@ interface SpreadsheetLedgerProps {
   selectedMonth: string;
   transactions: TransactionRecord[];
   defaultMemberName: string;
+  currentUserUid: string;
   initialCategoryFilter?: string;
 }
 
@@ -91,8 +95,11 @@ export const SpreadsheetLedger: React.FC<SpreadsheetLedgerProps> = ({
   selectedMonth,
   transactions,
   defaultMemberName,
+  currentUserUid,
   initialCategoryFilter = '',
 }) => {
+  const isOwner = family.ownerId === currentUserUid;
+  const linkedSheet = getLinkedSheetConfig(family);
   const [search, setSearch] = useState('');
   const [kindFilter, setKindFilter] = useState<'all' | 'daily' | 'routine' | 'income'>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>(initialCategoryFilter);
@@ -136,6 +143,11 @@ export const SpreadsheetLedger: React.FC<SpreadsheetLedgerProps> = ({
   const [importText, setImportText] = useState('');
   const [importing, setImporting] = useState(false);
   const [importStatus, setImportStatus] = useState<string | null>(null);
+
+  // Google Sheets sync modal
+  const [showSheetsModal, setShowSheetsModal] = useState(false);
+  const [sheetsStatus, setSheetsStatus] = useState<string | null>(null);
+  const [pendingSheetsReminder, setPendingSheetsReminder] = useState(false);
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -186,6 +198,9 @@ export const SpreadsheetLedger: React.FC<SpreadsheetLedgerProps> = ({
       setNewDescription('');
       setNewAmount('');
       setNewNotes('');
+      if (linkedSheet.googleSheetId) {
+        setPendingSheetsReminder(true);
+      }
     } finally {
       setAddingRow(false);
     }
@@ -233,6 +248,9 @@ export const SpreadsheetLedger: React.FC<SpreadsheetLedgerProps> = ({
       );
       setEditingId(null);
       setEditDraft(null);
+      if (linkedSheet.googleSheetId) {
+        setPendingSheetsReminder(true);
+      }
     } finally {
       setSavingEdit(false);
     }
@@ -360,6 +378,9 @@ export const SpreadsheetLedger: React.FC<SpreadsheetLedgerProps> = ({
       setImportText('');
       setShowImportModal(false);
       setImportStatus(`${count} baris berhasil diimpor.`);
+      if (linkedSheet.googleSheetId) {
+        setPendingSheetsReminder(true);
+      }
     } finally {
       setImporting(false);
     }
@@ -417,6 +438,14 @@ export const SpreadsheetLedger: React.FC<SpreadsheetLedgerProps> = ({
             >
               <Upload className="w-3.5 h-3.5" />
               Impor Spreadsheet
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSheetsModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              {linkedSheet.googleSheetId ? 'Update Google Sheets' : 'Hubungkan Google Sheets'}
             </button>
             <button
               type="button"
@@ -508,6 +537,47 @@ export const SpreadsheetLedger: React.FC<SpreadsheetLedgerProps> = ({
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+      )}
+
+      {sheetsStatus && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-2.5 rounded-lg text-sm flex items-center justify-between">
+          <span>{sheetsStatus}</span>
+          <button
+            type="button"
+            onClick={() => setSheetsStatus(null)}
+            className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {pendingSheetsReminder && linkedSheet.googleSheetId && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-950 px-4 py-2.5 rounded-lg text-xs flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Perubahan transaksi tersimpan di kas. Ingin perbarui ke Google Sheets &ldquo;
+            {linkedSheet.googleSheetName || 'Spreadsheet'}&rdquo;?
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPendingSheetsReminder(false)}
+              className="px-2.5 py-1 text-slate-600 hover:text-slate-900 cursor-pointer"
+            >
+              Nanti
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPendingSheetsReminder(false);
+                setShowSheetsModal(true);
+              }}
+              className="px-3 py-1.5 font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-md cursor-pointer whitespace-nowrap"
+            >
+              Review &amp; Update Sheets
+            </button>
+          </div>
         </div>
       )}
 
@@ -1023,6 +1093,20 @@ export const SpreadsheetLedger: React.FC<SpreadsheetLedgerProps> = ({
           </div>
         </div>
       )}
+
+      <GoogleSheetsSyncModal
+        isOpen={showSheetsModal}
+        onClose={() => setShowSheetsModal(false)}
+        family={family}
+        isOwner={isOwner}
+        transactions={transactions}
+        selectedMonth={selectedMonth}
+        defaultScope={showAllMonths ? 'all' : 'month'}
+        onSynced={(msg) => {
+          setSheetsStatus(msg);
+          setPendingSheetsReminder(false);
+        }}
+      />
     </div>
   );
 };

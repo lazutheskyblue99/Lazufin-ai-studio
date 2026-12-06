@@ -62,6 +62,21 @@
           "type": "array",
           "description": "Bounded list (1 to 20) of expense/income category names."
         },
+        "googleSheetId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional linked Google Spreadsheet ID for syncing transactions."
+        },
+        "googleSheetName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional display title of the linked Google Spreadsheet."
+        },
+        "googleSheetTab": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional worksheet tab name inside the linked Google Spreadsheet."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

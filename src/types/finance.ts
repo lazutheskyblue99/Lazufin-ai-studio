@@ -13,6 +13,9 @@ export interface FamilyWorkspace {
   monthlyBudget: number;
   wallets: string[];
   categories: string[];
+  googleSheetId?: string;
+  googleSheetName?: string;
+  googleSheetTab?: string;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }

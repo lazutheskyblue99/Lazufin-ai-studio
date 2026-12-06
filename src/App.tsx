@@ -405,6 +405,7 @@ function DashboardApp() {
                   selectedMonth={selectedMonth}
                   transactions={transactions}
                   defaultMemberName={memberName}
+                  currentUserUid={user.uid}
                   initialCategoryFilter={spreadsheetCategoryFilter}
                 />
               )}
@@ -447,6 +448,8 @@ function DashboardApp() {
                   family={family}
                   budgets={budgets}
                   currentUserUid={user.uid}
+                  transactions={transactions}
+                  selectedMonth={selectedMonth}
                 />
               )}
             </>
